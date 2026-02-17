@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>不規則動詞マスター 30</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+        .perspective-1000 { perspective: 1000px; }
+        .flip-card-inner { transition: transform 0.6s; transform-style: preserve-3d; }
+        .is-flipped { transform: rotateY(180deg); }
+        .flip-card-front, .flip-card-back { backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+        .flip-card-back { transform: rotateY(180deg); }
+        @keyframes popIn {
+            0% { transform: scale(0.5); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .animate-pop { animation: popIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards; }
+        @keyframes confetti {
+            0% { transform: translateY(0) rotate(0deg); opacity: 1; }
+            100% { transform: translateY(100vh) rotate(720deg); opacity: 0; }
+        }
+        .confetti-piece { position: absolute; width: 10px; height: 10px; background: #ffd700; animation: confetti 3s linear forwards; }
+        
+        /* Card Game Specific */
+        .game-card { transition: all 0.2s; }
+        .game-card:active { transform: scale(0.95); }
+        .shake { animation: shake 0.5s; }
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-5px); }
+            75% { transform: translateX(5px); }
+        }
+    </style>
+</head>
+<body class="bg-slate-50 min-h-screen">
+
+    <div id="app" class="max-w-md mx-auto p-4 pb-20">
+        <header class="text-center my-6">
+            <h1 class="text-2xl font-bold text-slate-800">不規則動詞マスター 30</h1>
+        </header>
+
+        <!-- Navigation -->
+        <div class="flex bg-white rounded-xl p-1 shadow-sm mb-6 overflow-x-auto">
+            <button id="nav-study" class="flex-1 py-2 px-1 min-w-[60px] rounded-lg font-semibold text-[10px] sm:text-xs transition-all bg-indigo-600 text-white whitespace-nowrap">学習</button>
+            <button id="nav-flash" class="flex-1 py-2 px-1 min-w-[60px] rounded-lg font-semibold text-[10px] sm:text-xs transition-all text-slate-600 whitespace-nowrap">単語帳</button>
+            <button id="nav-quiz" class="flex-1 py-2 px-1 min-w-[60px] rounded-lg font-semibold text-[10px] sm:text-xs transition-all text-slate-600 whitespace-nowrap">タイピング</button>
+            <button id="nav-card-game" class="flex-1 py-2 px-1 min-w-[60px] rounded-lg font-semibold text-[10px] sm:text-xs transition-all text-slate-600 whitespace-nowrap">カード</button>
+        </div>
+
+        <!-- Study List View -->
+        <div id="view-study" class="space-y-3"></div>
+
+        <!-- Flashcard View -->
+        <div id="view-flash" class="hidden">
+            <div class="perspective-1000 w-full h-80 cursor-pointer" id="flashcard-trigger">
+                <div class="flip-card-inner relative w-full h-full shadow-xl rounded-2xl" id="flashcard-inner">
+                    <div class="flip-card-front absolute inset-0 bg-indigo-600 text-white flex flex-col items-center justify-center rounded-2xl p-6">
+                        <span class="text-indigo-200 text-sm mb-2 font-bold uppercase">意味</span>
+                        <h2 id="card-meaning" class="text-4xl font-bold text-center">意味</h2>
+                    </div>
+                    <div class="flip-card-back absolute inset-0 bg-white border-4 border-indigo-600 flex flex-col items-center justify-center rounded-2xl p-6 text-center">
+                        <span class="text-indigo-600 text-sm mb-4 font-bold uppercase">Base - Past - P.P.</span>
+                        <p id="card-base" class="text-3xl font-black text-slate-800 mb-2"></p>
+                        <p id="card-past" class="text-3xl font-black text-slate-800 mb-2"></p>
+                        <p id="card-pp" class="text-3xl font-black text-slate-800"></p>
+                    </div>
+                </div>
+            </div>
+            <div class="flex justify-between items-center mt-8 px-2">
+                <button id="btn-card-prev" class="bg-slate-200 text-slate-700 px-6 py-2 rounded-lg font-bold">前へ</button>
+                <span id="card-progress" class="text-slate-400 font-mono">1 / 30</span>
+                <button id="btn-card-next" class="bg-indigo-600 text-white px-6 py-2 rounded-lg font-bold">次へ</button>
+            </div>
+            <button id="btn-card-shuffle" class="w-full mt-6 text-slate-400 text-xs underline">シャッフルして再開</button>
+        </div>
+
+        <!-- Typing Quiz View -->
+        <div id="view-quiz" class="hidden relative">
+            <div class="bg-white rounded-2xl shadow-sm p-6 text-center border border-slate-100 min-h-[400px]">
+                <div class="flex justify-between items-center mb-1 text-xs font-bold text-slate-400 uppercase">
+                    <span id="quiz-progress-text">Question 1/10</span>
+                    <span></span>
+                </div>
+                <div class="flex justify-between items-center mb-6 text-xs font-bold text-indigo-500 uppercase">
+                    <span id="quiz-current-score">Score: 0 (Combo: 0)</span>
+                    <span id="quiz-best">Best: --</span>
+                </div>
+
+                <h2 id="quiz-meaning" class="text-3xl font-bold text-slate-800 mb-6">意味</h2>
+                <div class="space-y-2 text-left">
+                    <label class="text-[10px] text-slate-400 font-bold ml-1">解答 (例: give gave given)</label>
+                    <input type="text" id="ans-all" class="w-full px-4 py-4 rounded-xl border-2 border-slate-200 text-lg font-semibold focus:border-indigo-500 outline-none" placeholder="ここに入力">
+                </div>
+                <div id="feedback" class="mt-4 min-h-[24px] text-sm font-medium"></div>
+                <button id="btn-check" class="w-full bg-slate-800 text-white font-bold py-4 rounded-xl mt-6">判定</button>
+                <button id="btn-next" class="hidden w-full bg-indigo-600 text-white font-bold py-4 rounded-xl mt-6">次の問題</button>
+            </div>
+        </div>
+
+        <!-- Card Game View -->
+        <div id="view-card-game" class="hidden relative">
+            <div class="bg-slate-100 rounded-2xl min-h-[450px] relative">
+                <div class="p-4 bg-white rounded-t-2xl shadow-sm z-10 relative">
+                    <div class="flex justify-between items-center mb-2 text-xs font-bold text-slate-400 uppercase">
+                        <span id="game-progress">Question 1/15</span>
+                        <span id="game-score">Score: 0 (Combo: 0)</span>
+                    </div>
+                    <div class="text-center">
+                        <span class="text-[10px] text-indigo-500 font-bold">日本語の意味</span>
+                        <h2 id="game-meaning" class="text-2xl font-bold text-slate-800">意味</h2>
+                        <p class="text-[10px] text-slate-400 mt-1">原形 → 過去形 → 過去分詞 の順にタップ！</p>
+                    </div>
+                </div>
+                
+                <div id="game-area" class="p-4 h-[350px] relative">
+                    <!-- Cards will be injected here -->
+                </div>
+            </div>
+        </div>
+
+        <!-- Countdown Overlay -->
+        <div id="countdown-overlay" class="hidden fixed inset-0 z-[60] bg-white/95 flex items-center justify-center">
+            <div id="countdown-number" class="text-9xl font-black text-indigo-600 animate-pop">3</div>
+        </div>
+
+        <!-- Result Overlay -->
+        <div id="result-overlay" class="hidden fixed inset-0 z-[100] bg-slate-900/90 flex items-center justify-center backdrop-blur-sm p-4">
+            <div id="result-card" class="bg-white rounded-3xl p-8 w-full max-w-sm text-center shadow-2xl relative overflow-hidden flex flex-col max-h-[90vh]">
+                <div class="flex-shrink-0">
+                    <div class="text-6xl mb-4 animate-bounce">🏆</div>
+                    <h2 class="text-3xl font-black text-slate-800 mb-2 tracking-tight">FINISH!</h2>
+                    <div class="text-xs text-slate-400 font-bold uppercase tracking-widest mb-4">Final Score</div>
+                    
+                    <div class="text-6xl font-black text-indigo-600 mb-4 animate-pop" id="result-score">0</div>
+                    
+                    <div class="h-8 mb-4 flex items-center justify-center">
+                        <div id="result-badge" class="hidden bg-yellow-100 text-yellow-700 px-4 py-1 rounded-full text-sm font-bold border border-yellow-200 animate-pulse">
+                            👑 NEW RECORD! 👑
+                        </div>
+                        <div id="result-prev-best" class="text-sm text-slate-500 font-bold">
+                            <!-- 自己ベスト表示 -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Wrong Answers List -->
+                <div id="result-wrong-section" class="hidden flex-1 overflow-hidden flex flex-col mt-2 mb-6 text-left border-t border-slate-100 pt-4">
+                    <h3 class="text-xs font-bold text-slate-500 uppercase mb-2 flex-shrink-0">復習リスト (間違えた単語)</h3>
+                    <div id="result-wrong-list" class="bg-slate-50 rounded-xl p-3 overflow-y-auto text-xs space-y-2 flex-1 border border-slate-100">
+                        <!-- Items injected here -->
+                    </div>
+                </div>
+
+                <div class="flex-shrink-0">
+                    <button id="btn-result-close" class="w-full bg-slate-800 text-white font-bold py-4 rounded-xl shadow-lg hover:bg-slate-700 transition-transform active:scale-95">
+                        トップに戻る
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const verbs = [
+            { id: 1, meaning: "～である", base: "be", past: "was were", pp: "been" }, 
+            { id: 2, meaning: "する", base: "do", past: "did", pp: "done" },
+            { id: 3, meaning: "得る", base: "get", past: "got", pp: "got", altPp: "gotten" },
+            { id: 4, meaning: "行く", base: "go", past: "went", pp: "gone" },
+            { id: 5, meaning: "来る", base: "come", past: "came", pp: "come" },
+            { id: 6, meaning: "持っている", base: "have", past: "had", pp: "had" },
+            { id: 7, meaning: "作る", base: "make", past: "made", pp: "made" },
+            { id: 8, meaning: "言う", base: "say", past: "said", pp: "said" },
+            { id: 9, meaning: "見る", base: "see", past: "saw", pp: "seen" },
+            { id: 10, meaning: "取る", base: "take", past: "took", pp: "taken" },
+            { id: 11, meaning: "壊す", base: "break", past: "broke", pp: "broken" },
+            { id: 12, meaning: "建てる", base: "build", past: "built", pp: "built" },
+            { id: 13, meaning: "食べる", base: "eat", past: "ate", pp: "eaten" },
+            { id: 14, meaning: "見つける", base: "find", past: "found", pp: "found" },
+            { id: 15, meaning: "与える", base: "give", past: "gave", pp: "given" },
+            { id: 16, meaning: "保つ", base: "keep", past: "kept", pp: "kept" },
+            { id: 17, meaning: "出発する/残す", base: "leave", past: "left", pp: "left" },
+            { id: 18, meaning: "負ける/失う", base: "lose", past: "lost", pp: "lost" },
+            { id: 19, meaning: "置く", base: "put", past: "put", pp: "put" },
+            { id: 20, meaning: "書く", base: "write", past: "wrote", pp: "written" },
+            { id: 21, meaning: "買う", base: "buy", past: "bought", pp: "bought" },
+            { id: 22, meaning: "聞く", base: "hear", past: "heard", pp: "heard" },
+            { id: 23, meaning: "知っている", base: "know", past: "knew", pp: "known" },
+            { id: 24, meaning: "会う", base: "meet", past: "met", pp: "met" },
+            { id: 25, meaning: "払う", base: "pay", past: "paid", pp: "paid" },
+            { id: 26, meaning: "読む", base: "read", past: "read", pp: "read" },
+            { id: 27, meaning: "売る", base: "sell", past: "sold", pp: "sold" },
+            { id: 28, meaning: "送る", base: "send", past: "sent", pp: "sent" },
+            { id: 29, meaning: "話す", base: "speak", past: "spoke", pp: "spoken" },
+            { id: 30, meaning: "伝える/教える", base: "tell", past: "told", pp: "told" }
+        ];
+
+        let state = { 
+            cardIdx: 0, 
+            quizIdx: 0, 
+            quizScore: 0, 
+            combo: 0,
+            shuffledVerbs: [], 
+            isFlipped: false,
+            questionStartTime: 0,
+            bestScore: localStorage.getItem('verbMasterBestScore') || 0,
+            gameStep: 0, // 0:base, 1:past, 2:pp
+            wrongAnswers: [] // List of wrong answers for review
+        };
+
+        function speak(text) {
+            let cleanText = text.replace(/,/g, ' '); 
+            if (cleanText.trim() === "read read read") {
+                cleanText = "read red red";
+            }
+            const uttr = new SpeechSynthesisUtterance(cleanText);
+            uttr.lang = 'en-US';
+            uttr.rate = 1.0; 
+            speechSynthesis.speak(uttr);
+        }
+
+        function switchView(viewName) {
+            ['view-study', 'view-flash', 'view-quiz', 'view-card-game'].forEach(v => document.getElementById(v).classList.add('hidden'));
+            document.getElementById(`view-${viewName}`).classList.remove('hidden');
+            
+            ['nav-study', 'nav-flash', 'nav-quiz', 'nav-card-game'].forEach(n => {
+                document.getElementById(n).className = "flex-1 py-2 px-1 min-w-[60px] rounded-lg font-semibold text-[10px] sm:text-xs transition-all text-slate-600 whitespace-nowrap";
+            });
+            document.getElementById(`nav-${viewName}`).className = "flex-1 py-2 px-1 min-w-[60px] rounded-lg font-semibold text-[10px] sm:text-xs transition-all bg-indigo-600 text-white shadow-sm whitespace-nowrap";
+
+            if (viewName === 'study') renderStudyList();
+            if (viewName === 'flash') initFlashcards();
+            if (viewName === 'quiz') startCountdown('quiz');
+            if (viewName === 'card-game') startCountdown('card-game');
+        }
+
+        function startCountdown(mode) {
+            const overlay = document.getElementById('countdown-overlay');
+            const numEl = document.getElementById('countdown-number');
+            overlay.classList.remove('hidden');
+            let count = 3;
+            numEl.textContent = count;
+            const timer = setInterval(() => {
+                count--;
+                if (count > 0) {
+                    numEl.textContent = count;
+                    numEl.classList.remove('animate-pop');
+                    void numEl.offsetWidth;
+                    numEl.classList.add('animate-pop');
+                } else if (count === 0) {
+                    numEl.textContent = "Start!";
+                    numEl.classList.remove('animate-pop');
+                    void numEl.offsetWidth;
+                    numEl.classList.add('animate-pop');
+                } else {
+                    clearInterval(timer);
+                    overlay.classList.add('hidden');
+                    if (mode === 'quiz') startQuizLogic();
+                    if (mode === 'card-game') startCardGameLogic();
+                }
+            }, 800);
+        }
+
+        // --- Study List ---
+        function renderStudyList() {
+            const container = document.getElementById('view-study');
+            container.innerHTML = verbs.map(v => `
+                <div class="bg-white rounded-xl p-4 shadow-sm border border-slate-100 flex items-center justify-between" onclick="speak('${v.base} ${v.past} ${v.pp}')">
+                    <div>
+                        <div class="flex items-center gap-2 mb-1">
+                            <span class="text-[10px] font-bold bg-slate-100 text-slate-500 px-1.5 py-0.5 rounded">${v.id}</span>
+                            <span class="text-xs font-bold text-indigo-600">${v.meaning}</span>
+                        </div>
+                        <div class="flex gap-3 text-slate-800 font-bold"><span>${v.base}</span> <span class="text-slate-300">|</span> <span>${v.past}</span> <span class="text-slate-300">|</span> <span>${v.pp}</span></div>
+                    </div>
+                    <div class="text-indigo-400">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"></path></svg>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // --- Flashcards ---
+        function initFlashcards(shuffle = false) {
+            state.shuffledVerbs = [...verbs];
+            if (shuffle) state.shuffledVerbs.sort(() => Math.random() - 0.5);
+            state.cardIdx = 0;
+            updateCard();
+        }
+        function updateCard() {
+            const inner = document.getElementById('flashcard-inner');
+            // アニメーションを一時的に無効化して即座に表面に戻す
+            inner.style.transition = 'none';
+            state.isFlipped = false;
+            inner.classList.remove('is-flipped');
+            
+            const v = state.shuffledVerbs[state.cardIdx];
+            document.getElementById('card-meaning').textContent = v.meaning;
+            document.getElementById('card-base').textContent = v.base;
+            document.getElementById('card-past').textContent = v.past;
+            document.getElementById('card-pp').textContent = v.pp;
+            document.getElementById('card-progress').textContent = `${state.cardIdx + 1} / 30`;
+
+            // 次の操作のためにアニメーション設定を復帰
+            setTimeout(() => {
+                inner.style.transition = '';
+            }, 50);
+        }
+        document.getElementById('flashcard-trigger').addEventListener('click', () => {
+            state.isFlipped = !state.isFlipped;
+            if (state.isFlipped) {
+                document.getElementById('flashcard-inner').classList.add('is-flipped');
+                const v = state.shuffledVerbs[state.cardIdx];
+                speak(`${v.base} ${v.past} ${v.pp}`);
+            } else {
+                document.getElementById('flashcard-inner').classList.remove('is-flipped');
+            }
+        });
+        document.getElementById('btn-card-next').addEventListener('click', (e) => { e.stopPropagation(); if (state.cardIdx < 29) { state.cardIdx++; updateCard(); } });
+        document.getElementById('btn-card-prev').addEventListener('click', (e) => { e.stopPropagation(); if (state.cardIdx > 0) { state.cardIdx--; updateCard(); } });
+        document.getElementById('btn-card-shuffle').addEventListener('click', () => initFlashcards(true));
+
+        // --- Typing Quiz ---
+        function startQuizLogic() {
+            state.shuffledVerbs = [...verbs].sort(() => Math.random() - 0.5).slice(0, 15);
+            state.quizIdx = 0;
+            state.quizScore = 0;
+            state.combo = 0;
+            state.wrongAnswers = []; // Reset wrong answers
+            document.getElementById('quiz-best').textContent = `Best: ${state.bestScore}`;
+            document.getElementById('quiz-current-score').textContent = "Score: 0 (Combo: 0)";
+            const input = document.getElementById('ans-all');
+            input.value = '';
+            document.getElementById('feedback').textContent = '';
+            document.getElementById('btn-check').classList.remove('hidden');
+            document.getElementById('btn-next').classList.add('hidden');
+            showQuizQuestion();
+        }
+        function showQuizQuestion() {
+            const v = state.shuffledVerbs[state.quizIdx];
+            document.getElementById('quiz-meaning').textContent = v.meaning;
+            document.getElementById('quiz-progress-text').textContent = `Question ${state.quizIdx + 1}/15`;
+            const input = document.getElementById('ans-all');
+            input.value = '';
+            input.className = "w-full px-4 py-4 rounded-xl border-2 border-slate-200 text-lg font-semibold outline-none";
+            document.getElementById('feedback').textContent = '';
+            document.getElementById('btn-check').classList.remove('hidden');
+            document.getElementById('btn-next').classList.add('hidden');
+            input.focus();
+            state.questionStartTime = Date.now();
+        }
+        function checkQuiz() {
+            const v = state.shuffledVerbs[state.quizIdx];
+            const inputEl = document.getElementById('ans-all');
+            const parts = inputEl.value.trim().toLowerCase().split(/\s+/);
+            const now = Date.now();
+            const diffSeconds = (now - state.questionStartTime) / 1000;
+            let isCorrect = false;
+            if (v.id === 1) {
+                if (parts.length === 4 && parts[0] === 'be' && parts[1] === 'was' && parts[2] === 'were' && parts[3] === 'been') isCorrect = true;
+            } else {
+                const isBaseOk = parts[0] === v.base;
+                const isPastOk = parts[1] === v.past || (v.altPast && parts[1] === v.altPast);
+                const isPpOk = parts[2] === v.pp || (v.altPp && parts[2] === v.altPp);
+                if (isBaseOk && isPastOk && isPpOk) isCorrect = true;
+            }
+            if (isCorrect) {
+                let baseScore = 100;
+                if (diffSeconds > 2.5) { // 減点開始: 2.5秒後
+                    const overTime = diffSeconds - 2.5;
+                    const penaltyCount = Math.floor(overTime / 0.5);
+                    baseScore -= penaltyCount * 3;
+                }
+                if (baseScore < 0) baseScore = 0;
+                state.combo++;
+                let multiplier = 1.0;
+                if (state.combo >= 10) multiplier = 1.3;
+                else if (state.combo >= 7) multiplier = 1.2;
+                else if (state.combo >= 4) multiplier = 1.1;
+                const earnedScore = Math.floor(baseScore * multiplier);
+                state.quizScore += earnedScore;
+                document.getElementById('feedback').textContent = `正解！ +${earnedScore}点 (倍率 x${multiplier})`;
+                document.getElementById('feedback').className = "mt-4 text-green-600 font-bold text-lg";
+                inputEl.classList.add('border-green-500', 'bg-green-50');
+            } else {
+                state.combo = 0;
+                state.wrongAnswers.push(v); // Record wrong answer
+                document.getElementById('feedback').innerHTML = `不正解... (0点)<br><span class="text-slate-800">${v.base} ${v.past} ${v.pp}</span>`;
+                document.getElementById('feedback').className = "mt-4 text-red-500 font-bold text-lg leading-relaxed";
+                inputEl.classList.add('border-red-400', 'bg-red-50');
+            }
+            document.getElementById('quiz-current-score').textContent = `Score: ${state.quizScore} (Combo: ${state.combo})`;
+            speak(`${v.base} ${v.past} ${v.pp}`);
+            document.getElementById('btn-check').classList.add('hidden');
+            document.getElementById('btn-next').classList.remove('hidden');
+            setTimeout(() => { if(!document.getElementById('btn-next').classList.contains('hidden')){ document.getElementById('btn-next').click(); }}, 1000);
+        }
+        document.getElementById('btn-check').addEventListener('click', checkQuiz);
+        document.getElementById('btn-next').addEventListener('click', () => { 
+            state.quizIdx++; 
+            if (state.quizIdx < 15) { showQuizQuestion(); } else {
+                let isNewRecord = false;
+                if (parseInt(state.quizScore) > parseInt(state.bestScore)) {
+                    state.bestScore = state.quizScore;
+                    localStorage.setItem('verbMasterBestScore', state.bestScore);
+                    isNewRecord = true;
+                }
+                showResultScreen(state.quizScore, isNewRecord, state.bestScore, state.wrongAnswers);
+            }
+        });
+        document.getElementById('ans-all').addEventListener('keypress', (e) => { if(e.key === 'Enter') document.getElementById('btn-check').classList.contains('hidden') ? document.getElementById('btn-next').click() : checkQuiz(); });
+
+        // --- Card Game Mode ---
+        function startCardGameLogic() {
+            // Updated to 20 questions
+            state.shuffledVerbs = [...verbs].sort(() => Math.random() - 0.5).slice(0, 20);
+            state.quizIdx = 0;
+            state.quizScore = 0;
+            state.combo = 0;
+            document.getElementById('game-score').textContent = `Score: 0 (Combo: 0)`;
+            showCardGameQuestion();
+        }
+        function showCardGameQuestion() {
+            const v = state.shuffledVerbs[state.quizIdx];
+            state.gameStep = 0;
+            state.questionStartTime = Date.now();
+            document.getElementById('game-meaning').textContent = v.meaning;
+            // Updated progress display to 20
+            document.getElementById('game-progress').textContent = `Question ${state.quizIdx + 1}/20`;
+            const items = [
+                { text: v.base, type: 'base', correctStep: 0 },
+                { text: v.past, type: 'past', correctStep: 1 },
+                { text: v.pp, type: 'pp', correctStep: 2 }
+            ];
+            items.sort(() => Math.random() - 0.5);
+            const container = document.getElementById('game-area');
+            container.innerHTML = '';
+            items.forEach((item, index) => {
+                const btn = document.createElement('button');
+                btn.className = "game-card absolute bg-white border-2 border-slate-200 text-slate-800 font-bold py-3 px-4 rounded-xl shadow-sm hover:shadow-md text-lg";
+                btn.textContent = item.text;
+                const top = 20 + (index * 80) + (Math.random() * 40 - 20); 
+                const left = 10 + (Math.random() * 50); 
+                btn.style.top = `${top}px`;
+                btn.style.left = `${left}%`;
+                btn.style.transform = `rotate(${Math.random() * 20 - 10}deg)`;
+                btn.onclick = () => handleCardClick(btn, item, v);
+                container.appendChild(btn);
+            });
+        }
+        function handleCardClick(btn, item, v) {
+            if (btn.disabled) return;
+            let expectedText = "";
+            if (state.gameStep === 0) expectedText = v.base;
+            else if (state.gameStep === 1) expectedText = v.past;
+            else if (state.gameStep === 2) expectedText = v.pp;
+
+            if (item.text === expectedText) {
+                btn.className = "game-card absolute bg-indigo-500 text-white font-bold py-3 px-4 rounded-xl shadow-md text-lg scale-110 border-indigo-600";
+                btn.disabled = true;
+                const uttr = new SpeechSynthesisUtterance(item.text);
+                uttr.lang = 'en-US';
+                speechSynthesis.speak(uttr);
+                state.gameStep++;
+                if (state.gameStep === 3) {
+                    const now = Date.now();
+                    const diffSeconds = (now - state.questionStartTime) / 1000;
+                    
+                    // Score Logic: 0.8s threshold, 0.5s interval, 5pts penalty
+                    let baseScore = 100;
+                    if (diffSeconds > 0.8) {
+                        const overTime = diffSeconds - 0.8;
+                        const penaltyCount = Math.floor(overTime / 0.5);
+                        baseScore -= penaltyCount * 5;
+                    }
+                    if (baseScore < 0) baseScore = 0;
+                    
+                    state.combo++;
+                    let multiplier = 1.0;
+                    if (state.combo >= 10) multiplier = 1.3;
+                    else if (state.combo >= 7) multiplier = 1.2;
+                    else if (state.combo >= 4) multiplier = 1.1;
+                    
+                    const earnedScore = Math.floor(baseScore * multiplier);
+                    state.quizScore += earnedScore;
+                    
+                    document.getElementById('game-score').textContent = `Score: ${state.quizScore} (Combo: ${state.combo})`;
+                    speak(`${v.base} ${v.past} ${v.pp}`);
+                    setTimeout(() => {
+                        state.quizIdx++;
+                        // Updated check to 20
+                        if (state.quizIdx < 20) {
+                            showCardGameQuestion();
+                        } else {
+                            let isNewRecord = false;
+                            if (parseInt(state.quizScore) > parseInt(state.bestScore)) {
+                                state.bestScore = state.quizScore;
+                                localStorage.setItem('verbMasterBestScore', state.bestScore);
+                                isNewRecord = true;
+                            }
+                            showResultScreen(state.quizScore, isNewRecord, state.bestScore, []); // Empty wrong list for card game
+                        }
+                    }, 1000);
+                }
+            } else {
+                state.combo = 0; 
+                document.getElementById('game-score').textContent = `Score: ${state.quizScore} (Combo: ${state.combo})`;
+                btn.classList.add('bg-red-100', 'border-red-400', 'text-red-600', 'shake');
+                setTimeout(() => {
+                    btn.classList.remove('bg-red-100', 'border-red-400', 'text-red-600', 'shake');
+                }, 500);
+            }
+        }
+
+        // --- Result & Events ---
+        function showResultScreen(score, isNewRecord, prevBest, wrongList = []) {
+            const overlay = document.getElementById('result-overlay');
+            const scoreEl = document.getElementById('result-score');
+            const badge = document.getElementById('result-badge');
+            const prevBestEl = document.getElementById('result-prev-best');
+            const wrongSection = document.getElementById('result-wrong-section');
+            const wrongListEl = document.getElementById('result-wrong-list');
+
+            scoreEl.textContent = score;
+
+            // Handle Wrong List
+            if (wrongList.length > 0) {
+                wrongSection.classList.remove('hidden');
+                wrongListEl.innerHTML = wrongList.map(v => `
+                    <div class="border-b border-slate-200 pb-1 last:border-0 last:pb-0">
+                        <div class="font-bold text-indigo-600">${v.base} - ${v.past} - ${v.pp}</div>
+                        <div class="text-slate-400 text-[10px]">${v.meaning}</div>
+                    </div>
+                `).join('');
+            } else {
+                wrongSection.classList.add('hidden');
+            }
+
+            if (isNewRecord) {
+                badge.classList.remove('hidden');
+                prevBestEl.classList.add('hidden');
+                for (let i = 0; i < 30; i++) {
+                    const confetti = document.createElement('div');
+                    confetti.classList.add('confetti-piece');
+                    confetti.style.left = Math.random() * 100 + '%';
+                    confetti.style.background = `hsl(${Math.random() * 360}, 100%, 50%)`;
+                    confetti.style.animationDuration = Math.random() * 2 + 1 + 's';
+                    overlay.appendChild(confetti);
+                    setTimeout(() => confetti.remove(), 3000);
+                }
+            } else {
+                badge.classList.add('hidden');
+                prevBestEl.classList.remove('hidden');
+                prevBestEl.textContent = `自己ベスト: ${prevBest}`;
+            }
+            overlay.classList.remove('hidden');
+        }
+        document.getElementById('btn-result-close').addEventListener('click', () => {
+            document.getElementById('result-overlay').classList.add('hidden');
+            switchView('study');
+        });
+
+        // Event Listeners
+        document.getElementById('nav-study').addEventListener('click', () => switchView('study'));
+        document.getElementById('nav-flash').addEventListener('click', () => switchView('flash'));
+        document.getElementById('nav-quiz').addEventListener('click', () => switchView('quiz'));
+        document.getElementById('nav-card-game').addEventListener('click', () => switchView('card-game'));
+
+        window.onload = () => renderStudyList();
+    </script>
+</body>
+</html>
