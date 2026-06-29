@@ -48,6 +48,8 @@
             <button id="nav-flash" class="flex-1 py-2 px-1 min-w-[60px] rounded-lg font-semibold text-[10px] sm:text-xs transition-all text-slate-600 whitespace-nowrap">単語帳</button>
             <button id="nav-quiz" class="flex-1 py-2 px-1 min-w-[60px] rounded-lg font-semibold text-[10px] sm:text-xs transition-all text-slate-600 whitespace-nowrap">タイピング</button>
             <button id="nav-card-game" class="flex-1 py-2 px-1 min-w-[60px] rounded-lg font-semibold text-[10px] sm:text-xs transition-all text-slate-600 whitespace-nowrap">カード</button>
+            <button id="nav-test" class="flex-1 py-2 px-1 min-w-[60px] rounded-lg font-semibold text-[10px] sm:text-xs transition-all text-slate-600 whitespace-nowrap">テスト</button>
+            <button id="nav-record" class="flex-1 py-2 px-1 min-w-[60px] rounded-lg font-semibold text-[10px] sm:text-xs transition-all text-slate-600 whitespace-nowrap">記録</button>
         </div>
 
         <!-- Study List View -->
@@ -119,6 +121,40 @@
                     <!-- Cards will be injected here -->
                 </div>
             </div>
+        </div>
+
+        <!-- Test View -->
+        <div id="view-test" class="hidden">
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-4 mb-4">
+                <div class="flex items-center justify-between gap-3">
+                    <div>
+                        <h2 class="text-lg font-black text-slate-800">30問テスト</h2>
+                        <p class="text-xs text-slate-400 font-bold mt-1">日本語を見て、原形 過去形 過去分詞 の順にスペースで入力</p>
+                        <p class="text-xs text-slate-500 font-bold mt-1">入力例: do did done</p>
+                    </div>
+                    <div id="test-score" class="text-sm font-black text-indigo-600 whitespace-nowrap">未採点</div>
+                </div>
+                <div class="grid grid-cols-2 gap-2 mt-4">
+                    <button id="btn-test-check" class="bg-slate-800 text-white font-bold py-3 rounded-xl">答え合わせ</button>
+                    <button id="btn-test-reset" class="bg-slate-100 text-slate-600 font-bold py-3 rounded-xl">リセット</button>
+                </div>
+            </div>
+            <div id="test-list" class="space-y-3"></div>
+        </div>
+
+        <!-- Record View -->
+        <div id="view-record" class="hidden">
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-4 mb-4">
+                <div class="flex items-center justify-between gap-3">
+                    <div>
+                        <h2 class="text-lg font-black text-slate-800">学習記録</h2>
+                        <p class="text-xs text-slate-400 font-bold mt-1">タイピング・カード・テストの結果を確認</p>
+                    </div>
+                    <button id="btn-record-clear" class="bg-slate-100 text-slate-500 text-xs font-bold px-3 py-2 rounded-lg whitespace-nowrap">記録を消す</button>
+                </div>
+                <div id="record-summary" class="grid grid-cols-3 gap-2 mt-4"></div>
+            </div>
+            <div id="record-list" class="space-y-3"></div>
         </div>
 
         <!-- Countdown Overlay -->
@@ -207,7 +243,9 @@
             questionStartTime: 0,
             bestScore: localStorage.getItem('verbMasterBestScore') || 0,
             gameStep: 0, // 0:base, 1:past, 2:pp
-            wrongAnswers: [] // List of wrong answers for review
+            wrongAnswers: [], // List of wrong answers for review
+            gameMistakes: 0,
+            records: loadRecords()
         };
 
         function speak(text) {
@@ -222,10 +260,10 @@
         }
 
         function switchView(viewName) {
-            ['view-study', 'view-flash', 'view-quiz', 'view-card-game'].forEach(v => document.getElementById(v).classList.add('hidden'));
+            ['view-study', 'view-flash', 'view-quiz', 'view-card-game', 'view-test', 'view-record'].forEach(v => document.getElementById(v).classList.add('hidden'));
             document.getElementById(`view-${viewName}`).classList.remove('hidden');
             
-            ['nav-study', 'nav-flash', 'nav-quiz', 'nav-card-game'].forEach(n => {
+            ['nav-study', 'nav-flash', 'nav-quiz', 'nav-card-game', 'nav-test', 'nav-record'].forEach(n => {
                 document.getElementById(n).className = "flex-1 py-2 px-1 min-w-[60px] rounded-lg font-semibold text-[10px] sm:text-xs transition-all text-slate-600 whitespace-nowrap";
             });
             document.getElementById(`nav-${viewName}`).className = "flex-1 py-2 px-1 min-w-[60px] rounded-lg font-semibold text-[10px] sm:text-xs transition-all bg-indigo-600 text-white shadow-sm whitespace-nowrap";
@@ -234,6 +272,8 @@
             if (viewName === 'flash') initFlashcards();
             if (viewName === 'quiz') startCountdown('quiz');
             if (viewName === 'card-game') startCountdown('card-game');
+            if (viewName === 'test') renderTestList();
+            if (viewName === 'record') renderRecordList();
         }
 
         function startCountdown(mode) {
@@ -263,6 +303,97 @@
             }, 800);
         }
 
+        // --- Records ---
+        function loadRecords() {
+            try {
+                const raw = localStorage.getItem('verbMasterRecords');
+                const parsed = raw ? JSON.parse(raw) : [];
+                return Array.isArray(parsed) ? parsed : [];
+            } catch (e) {
+                return [];
+            }
+        }
+        function saveRecords() {
+            localStorage.setItem('verbMasterRecords', JSON.stringify(state.records.slice(0, 100)));
+        }
+        function addRecord(record) {
+            state.records.unshift({
+                id: Date.now(),
+                date: new Date().toISOString(),
+                ...record
+            });
+            state.records = state.records.slice(0, 100);
+            saveRecords();
+        }
+        function formatRecordDate(dateText) {
+            const date = new Date(dateText);
+            if (Number.isNaN(date.getTime())) return '';
+            return `${date.getMonth() + 1}/${date.getDate()} ${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+        }
+        function recordModeLabel(mode) {
+            if (mode === 'typing') return 'タイピング';
+            if (mode === 'card') return 'カード';
+            if (mode === 'test') return 'テスト';
+            return mode;
+        }
+        function renderRecordList() {
+            const summaryEl = document.getElementById('record-summary');
+            const listEl = document.getElementById('record-list');
+            const counts = {
+                typing: state.records.filter(r => r.mode === 'typing').length,
+                card: state.records.filter(r => r.mode === 'card').length,
+                test: state.records.filter(r => r.mode === 'test').length
+            };
+            summaryEl.innerHTML = [
+                ['タイピング', counts.typing],
+                ['カード', counts.card],
+                ['テスト', counts.test]
+            ].map(([label, value]) => `
+                <div class="bg-slate-50 rounded-xl p-3 text-center border border-slate-100">
+                    <div class="text-[10px] font-bold text-slate-400">${label}</div>
+                    <div class="text-2xl font-black text-slate-800">${value}</div>
+                </div>
+            `).join('');
+
+            if (state.records.length === 0) {
+                listEl.innerHTML = '<div class="bg-white rounded-xl p-6 text-center text-sm font-bold text-slate-400 border border-slate-100">まだ記録がありません</div>';
+                return;
+            }
+
+            listEl.innerHTML = state.records.map(record => {
+                const wrongText = record.wrongList && record.wrongList.length > 0
+                    ? `<div class="mt-2 text-xs text-slate-500 font-bold">復習: ${record.wrongList.map(item => `${item.meaning}=${item.answer}`).join(' / ')}</div>`
+                    : '';
+                const detail = record.mode === 'card'
+                    ? `ミス ${record.mistakes}回`
+                    : `${record.correct} / ${record.total}`;
+                return `
+                    <div class="bg-white rounded-xl p-4 shadow-sm border border-slate-100">
+                        <div class="flex items-center justify-between gap-3">
+                            <div>
+                                <div class="flex items-center gap-2">
+                                    <span class="text-[10px] font-bold bg-indigo-50 text-indigo-600 px-2 py-1 rounded">${recordModeLabel(record.mode)}</span>
+                                    <span class="text-xs font-bold text-slate-400">${formatRecordDate(record.date)}</span>
+                                </div>
+                                <div class="mt-2 text-sm font-black text-slate-800">${detail}</div>
+                            </div>
+                            <div class="text-right">
+                                <div class="text-[10px] font-bold text-slate-400">Score</div>
+                                <div class="text-2xl font-black text-indigo-600">${record.score}</div>
+                            </div>
+                        </div>
+                        ${wrongText}
+                    </div>
+                `;
+            }).join('');
+        }
+        function clearRecords() {
+            if (!confirm('記録をすべて消しますか？')) return;
+            state.records = [];
+            saveRecords();
+            renderRecordList();
+        }
+
         // --- Study List ---
         function renderStudyList() {
             const container = document.getElementById('view-study');
@@ -280,6 +411,97 @@
                     </div>
                 </div>
             `).join('');
+        }
+
+        // --- Test List ---
+        function normalizeAnswer(value) {
+            return value.trim().toLowerCase().replace(/\s+/g, ' ');
+        }
+        function isVerbFormCorrect(inputValue, correctValue, altValue = null) {
+            const answer = normalizeAnswer(inputValue);
+            if (!answer) return false;
+            return answer === normalizeAnswer(correctValue) || (altValue && answer === normalizeAnswer(altValue));
+        }
+        function renderTestList() {
+            const scoreEl = document.getElementById('test-score');
+            scoreEl.textContent = '未採点';
+            scoreEl.className = 'text-sm font-black text-indigo-600 whitespace-nowrap';
+            const container = document.getElementById('test-list');
+            container.innerHTML = verbs.map(v => `
+                <div id="test-row-${v.id}" class="bg-white rounded-xl p-4 shadow-sm border border-slate-100">
+                    <div class="flex items-center justify-between gap-3 mb-3">
+                        <div class="flex items-center gap-2">
+                            <span class="text-[10px] font-bold bg-slate-100 text-slate-500 px-1.5 py-0.5 rounded">${v.id}</span>
+                            <span class="text-sm font-bold text-indigo-600">${v.meaning}</span>
+                        </div>
+                        <span id="test-mark-${v.id}" class="text-xs font-black text-slate-300">-</span>
+                    </div>
+                    <input id="test-answer-input-${v.id}" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" class="test-input w-full px-4 py-3 rounded-lg border-2 border-slate-200 text-sm font-bold outline-none focus:border-indigo-500">
+                    <div id="test-answer-${v.id}" class="hidden mt-2 text-xs font-bold text-slate-500">${v.base} | ${v.past} | ${v.pp}</div>
+                </div>
+            `).join('');
+        }
+        function checkTestAnswers() {
+            let correctCount = 0;
+            verbs.forEach(v => {
+                const inputEl = document.getElementById(`test-answer-input-${v.id}`);
+                const markEl = document.getElementById(`test-mark-${v.id}`);
+                const rowEl = document.getElementById(`test-row-${v.id}`);
+                const answerEl = document.getElementById(`test-answer-${v.id}`);
+                const parts = normalizeAnswer(inputEl.value).split(' ');
+                let isAllOk = false;
+                if (v.id === 1) {
+                    isAllOk = parts.length === 4 && parts[0] === 'be' && parts[1] === 'was' && parts[2] === 'were' && parts[3] === 'been';
+                } else {
+                    const isBaseOk = parts[0] === normalizeAnswer(v.base);
+                    const isPastOk = parts[1] === normalizeAnswer(v.past) || (v.altPast && parts[1] === normalizeAnswer(v.altPast));
+                    const isPpOk = parts[2] === normalizeAnswer(v.pp) || (v.altPp && parts[2] === normalizeAnswer(v.altPp));
+                    isAllOk = parts.length === 3 && isBaseOk && isPastOk && isPpOk;
+                }
+
+                inputEl.classList.remove('border-green-500', 'bg-green-50', 'border-red-400', 'bg-red-50');
+                inputEl.classList.add(isAllOk ? 'border-green-500' : 'border-red-400', isAllOk ? 'bg-green-50' : 'bg-red-50');
+
+                rowEl.classList.remove('border-green-300', 'border-red-300');
+                rowEl.classList.add(isAllOk ? 'border-green-300' : 'border-red-300');
+                markEl.textContent = isAllOk ? '○' : '×';
+                markEl.className = isAllOk ? 'text-lg font-black text-green-600' : 'text-lg font-black text-red-500';
+                answerEl.classList.toggle('hidden', isAllOk);
+                if (isAllOk) correctCount++;
+            });
+            const scoreEl = document.getElementById('test-score');
+            scoreEl.textContent = `${correctCount} / ${verbs.length}`;
+            scoreEl.className = correctCount === verbs.length
+                ? 'text-sm font-black text-green-600 whitespace-nowrap'
+                : 'text-sm font-black text-red-500 whitespace-nowrap';
+            const wrongList = verbs
+                .filter(v => document.getElementById(`test-mark-${v.id}`).textContent === '×')
+                .map(v => ({ id: v.id, meaning: v.meaning, answer: `${v.base} ${v.past} ${v.pp}` }));
+            addRecord({
+                mode: 'test',
+                score: correctCount,
+                correct: correctCount,
+                total: verbs.length,
+                wrongList
+            });
+        }
+        function resetTestAnswers() {
+            document.querySelectorAll('.test-input').forEach(input => {
+                input.value = '';
+                input.className = 'test-input w-full px-4 py-3 rounded-lg border-2 border-slate-200 text-sm font-bold outline-none focus:border-indigo-500';
+            });
+            verbs.forEach(v => {
+                const rowEl = document.getElementById(`test-row-${v.id}`);
+                const markEl = document.getElementById(`test-mark-${v.id}`);
+                const answerEl = document.getElementById(`test-answer-${v.id}`);
+                rowEl.classList.remove('border-green-300', 'border-red-300');
+                markEl.textContent = '-';
+                markEl.className = 'text-xs font-black text-slate-300';
+                answerEl.classList.add('hidden');
+            });
+            const scoreEl = document.getElementById('test-score');
+            scoreEl.textContent = '未採点';
+            scoreEl.className = 'text-sm font-black text-indigo-600 whitespace-nowrap';
         }
 
         // --- Flashcards ---
@@ -407,6 +629,13 @@
                     localStorage.setItem('verbMasterBestScore', state.bestScore);
                     isNewRecord = true;
                 }
+                addRecord({
+                    mode: 'typing',
+                    score: state.quizScore,
+                    correct: 15 - state.wrongAnswers.length,
+                    total: 15,
+                    wrongList: state.wrongAnswers.map(v => ({ id: v.id, meaning: v.meaning, answer: `${v.base} ${v.past} ${v.pp}` }))
+                });
                 showResultScreen(state.quizScore, isNewRecord, state.bestScore, state.wrongAnswers);
             }
         });
@@ -419,6 +648,7 @@
             state.quizIdx = 0;
             state.quizScore = 0;
             state.combo = 0;
+            state.gameMistakes = 0;
             document.getElementById('game-score').textContent = `Score: 0 (Combo: 0)`;
             showCardGameQuestion();
         }
@@ -500,11 +730,20 @@
                                 localStorage.setItem('verbMasterBestScore', state.bestScore);
                                 isNewRecord = true;
                             }
+                            addRecord({
+                                mode: 'card',
+                                score: state.quizScore,
+                                correct: 20,
+                                total: 20,
+                                mistakes: state.gameMistakes,
+                                wrongList: []
+                            });
                             showResultScreen(state.quizScore, isNewRecord, state.bestScore, []); // Empty wrong list for card game
                         }
                     }, 1000);
                 }
             } else {
+                state.gameMistakes++;
                 state.combo = 0; 
                 document.getElementById('game-score').textContent = `Score: ${state.quizScore} (Combo: ${state.combo})`;
                 btn.classList.add('bg-red-100', 'border-red-400', 'text-red-600', 'shake');
@@ -567,6 +806,11 @@
         document.getElementById('nav-flash').addEventListener('click', () => switchView('flash'));
         document.getElementById('nav-quiz').addEventListener('click', () => switchView('quiz'));
         document.getElementById('nav-card-game').addEventListener('click', () => switchView('card-game'));
+        document.getElementById('nav-test').addEventListener('click', () => switchView('test'));
+        document.getElementById('nav-record').addEventListener('click', () => switchView('record'));
+        document.getElementById('btn-test-check').addEventListener('click', checkTestAnswers);
+        document.getElementById('btn-test-reset').addEventListener('click', resetTestAnswers);
+        document.getElementById('btn-record-clear').addEventListener('click', clearRecords);
 
         window.onload = () => renderStudyList();
     </script>
